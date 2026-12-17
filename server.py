@@ -24,6 +24,13 @@ rooms = {}          # id do dono do mundo -> set(ids dos amigos dentro)
 member_of = {}      # id do amigo -> id do dono do mundo
 pending = {}        # pedidos de amizade guardados pra quem estava offline
 
+# Duas pessoinhas de teste, sempre online. Mande pedido pra elas pra testar:
+# elas aceitam na hora.
+BOTS = {
+    "1234567890": "Zé Teste",
+    "9876543210": "Maria Teste",
+}
+
 
 async def send(pid, data):
     p = players.get(pid)
@@ -82,6 +89,9 @@ async def handle(ws):
             if t == "who":
                 out = []
                 for fid in d.get("ids", [])[:200]:
+                    if fid in BOTS:
+                        out.append({"id": fid, "online": True, "hosting": False, "name": BOTS[fid]})
+                        continue
                     p = players.get(fid)
                     out.append({"id": fid, "online": p is not None, "hosting": bool(p and p["hosting"]),
                                 "name": p["name"] if p else ""})
@@ -89,7 +99,10 @@ async def handle(ws):
             elif t == "find":
                 fid = str(d.get("id", ""))
                 p = players.get(fid)
-                await send(pid, {"t": "found", "id": fid, "name": p["name"] if p else ""})
+                nm = BOTS.get(fid) or (p["name"] if p else "")
+                await send(pid, {"t": "found", "id": fid, "name": nm, "only": bool(d.get("only"))})
+            elif t == "req" and to in BOTS:
+                await send(pid, {"t": "acc", "from": to, "name": BOTS[to]})
             elif t in ("req", "acc", "no"):
                 msg = {"t": t, "from": pid, "name": me["name"]}
                 if not await send(to, msg) and t in ("req", "acc"):
